@@ -67,8 +67,11 @@ def connect(cfg: Config) -> psycopg.Connection:
         host=cfg.pg_host, port=cfg.pg_port, dbname=cfg.pg_db,
         user=cfg.pg_user, password=cfg.pg_password,
     )
-    with conn, conn.cursor() as cur:
+    # NOTE: `with conn:` would CLOSE the connection on block exit (psycopg3),
+    # so run the schema DDL with a plain cursor + explicit commit.
+    with conn.cursor() as cur:
         cur.execute(SCHEMA_SQL)
+    conn.commit()
     return conn
 
 
