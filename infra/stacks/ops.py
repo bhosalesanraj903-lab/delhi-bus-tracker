@@ -57,9 +57,13 @@ class OpsStack(Stack):
                 min_capacity=0,
                 max_capacity=0,
             )
+            # Up only every 3rd day of the month (1,4,...,31): one Delhi
+            # service day of collection per run. The daily NightOff above is
+            # a no-op on days that are already at zero. Month rollover can
+            # give one adjacent or skipped run (31st -> 1st) - acceptable.
             scaling.scale_on_schedule(
                 "MorningOn",
-                schedule=appscaling.Schedule.cron(hour="23", minute="0"),
+                schedule=appscaling.Schedule.cron(day="1/3", hour="23", minute="0"),
                 min_capacity=1,
                 max_capacity=1,
             )
