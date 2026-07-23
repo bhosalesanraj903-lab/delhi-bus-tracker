@@ -89,4 +89,4 @@ definitions.
       covers ~21% of current realtime route ids; unmatched routes fall back
       to their raw id — a real-world static/realtime drift finding.
 - [x] M4 Bus-bunching detection sidebar (537 live pairs on first run)
-- [ ] M5 Architecture writeup + interview narrative
+- [x] M5 Architecture writeup + interview narrative (docs/INTERVIEW.md)
