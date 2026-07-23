@@ -138,6 +138,44 @@ class ComputeStack(Stack):
         )
         data.stream.grant_read(history.task_definition.task_role)
 
+        # GTFS loader: task definition only, run on demand with `aws ecs run-task`.
+        loader_def = ecs.FargateTaskDefinition(
+            self,
+            "gtfsloaderTaskDef",
+            cpu=256,
+            memory_limit_mib=512,
+            runtime_platform=ecs.RuntimePlatform(
+                cpu_architecture=ecs.CpuArchitecture.ARM64,
+                operating_system_family=ecs.OperatingSystemFamily.LINUX,
+            ),
+        )
+        db_secret_l = data.db.secret
+        assert db_secret_l is not None
+        loader_def.add_container(
+            "gtfs-loader",
+            image=image,
+            command=["python", "-m", "services.gtfs_loader.main"],
+            environment={
+                **common_env,
+                "GTFS_BUCKET": data.gtfs_bucket.bucket_name,
+                "REDIS_HOST": data.redis.attr_redis_endpoint_address,
+                "REDIS_PORT": data.redis.attr_redis_endpoint_port,
+                "PG_HOST": data.db.db_instance_endpoint_address,
+                "PG_PORT": data.db.db_instance_endpoint_port,
+                "PG_DB": "bustracker",
+            },
+            secrets={
+                "PG_USER": ecs.Secret.from_secrets_manager(db_secret_l, "username"),
+                "PG_PASSWORD": ecs.Secret.from_secrets_manager(db_secret_l, "password"),
+            },
+            logging=ecs.LogDrivers.aws_logs(
+                stream_prefix="gtfs-loader",
+                log_retention=logs.RetentionDays.THREE_DAYS,
+            ),
+        )
+        data.gtfs_bucket.grant_read(loader_def.task_role)
+        self.loader_task_def = loader_def
+
         make_service(
             "web",
             ["uvicorn", "services.web.main:app", "--host", "0.0.0.0", "--port", "8080"],

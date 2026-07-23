@@ -22,11 +22,20 @@
     font-size: 12px; line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.2);
   }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  #routeFilter {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    max-width: 320px; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid #d1d5db; background: #fff; font-size: 13px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="banner">connecting…</div>
+<select id="routeFilter">
+  <option value="">All routes</option>
+</select>
 <div id="legend">
   <span class="dot" style="background:#16a34a"></span>fresh (&lt; 60s)<br>
   <span class="dot" style="background:#f59e0b"></span>aging (1–2 min)<br>
@@ -40,7 +49,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 const banner = document.getElementById('banner');
+const filterEl = document.getElementById('routeFilter');
 const layer = L.layerGroup().addTo(map);
+let routeNames = {};
+let lastData = null;
 
 function color(age) {
   if (age < 60) return '#16a34a';
@@ -48,19 +60,53 @@ function color(age) {
   return '#9ca3af';
 }
 
+function routeLabel(id) {
+  if (!id) return 'unknown';
+  return routeNames[id] ?? `route ${id}`;
+}
+
+async function loadRouteNames() {
+  try {
+    const r = await fetch('/api/routes');
+    routeNames = (await r.json()).routes ?? {};
+  } catch { routeNames = {}; }
+}
+
+function rebuildDropdown(vehicles) {
+  const present = [...new Set(vehicles.map(v => v.route_id).filter(Boolean))];
+  const selected = filterEl.value;
+  const opts = present
+    .map(id => ({ id, label: routeLabel(id) }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  filterEl.innerHTML = '<option value="">All routes</option>' +
+    opts.map(o => `<option value="${o.id}">${o.label}</option>`).join('');
+  filterEl.value = present.includes(selected) ? selected : '';
+}
+
+function render() {
+  if (!lastData) return;
+  const want = filterEl.value;
+  layer.clearLayers();
+  for (const v of lastData.vehicles) {
+    if (want && v.route_id !== want) continue;
+    L.circleMarker([v.lat, v.lon], {
+      radius: 4, weight: 1, color: '#fff',
+      fillColor: color(v.age_sec), fillOpacity: 0.85,
+    }).bindPopup(
+      `<b>${v.id}</b><br>${routeLabel(v.route_id)}<br>age: ${v.age_sec}s`
+    ).addTo(layer);
+  }
+}
+
+filterEl.addEventListener('change', render);
+
 async function refresh() {
   try {
     const r = await fetch('/api/vehicles');
     const d = await r.json();
-    layer.clearLayers();
-    for (const v of d.vehicles) {
-      L.circleMarker([v.lat, v.lon], {
-        radius: 4, weight: 1, color: '#fff',
-        fillColor: color(v.age_sec), fillOpacity: 0.85,
-      }).bindPopup(
-        `<b>${v.id}</b><br>route: ${v.route_id ?? '—'}<br>age: ${v.age_sec}s`
-      ).addTo(layer);
-    }
+    lastData = d;
+    rebuildDropdown(d.vehicles);
+    render();
     if (d.delayed) {
       banner.className = 'delayed';
       banner.textContent = d.count
@@ -75,8 +121,9 @@ async function refresh() {
     banner.textContent = 'connection lost';
   }
 }
-refresh();
+loadRouteNames().then(refresh);
 setInterval(refresh, 10_000);
+setInterval(loadRouteNames, 300_000);
 </script>
 </body>
 </html>

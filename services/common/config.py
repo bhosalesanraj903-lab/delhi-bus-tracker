@@ -47,6 +47,10 @@ class Config:
         return cls._build(need_pg=True)
 
     @classmethod
+    def gtfs_loader(cls) -> "Config":
+        return cls._build(need_pg=True, need_redis=True)
+
+    @classmethod
     def _build(
         cls, need_feed: bool = False, need_redis: bool = False, need_pg: bool = False
     ) -> "Config":

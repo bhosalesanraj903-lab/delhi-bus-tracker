@@ -80,7 +80,13 @@ Secrets (OTD key, DB credentials) live in Secrets Manager and are injected
 by ECS at container start — they never appear in code, images, or task
 definitions.
 
-## Next milestones
+## Milestones
 
-FastAPI + Leaflet live map (reads Redis only) → static GTFS route joins →
-bus-bunching detection → architecture writeup.
+- [x] M1 Streaming pipeline on AWS (verified live 2026-07-23)
+- [x] M2 FastAPI + Leaflet live map with freshness banner (public task IP :8080)
+- [x] M3 Static GTFS join: versioned dims in Postgres, route names + filter
+      dropdown on the map. Note: OTD's static snapshot (June 2024) only
+      covers ~21% of current realtime route ids; unmatched routes fall back
+      to their raw id — a real-world static/realtime drift finding.
+- [ ] M4 Bus-bunching detection sidebar
+- [ ] M5 Architecture writeup + interview narrative

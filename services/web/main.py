@@ -47,6 +47,16 @@ def vehicles() -> JSONResponse:
     return JSONResponse(build_response(raw, feed_ts, now=int(time.time())))
 
 
+@app.get("/api/routes")
+def routes() -> JSONResponse:
+    try:
+        names = _redis.hgetall("gtfs:route_names")
+        version = _redis.get("gtfs:version")
+    except redis_lib.RedisError:
+        return JSONResponse({"version": None, "routes": {}}, status_code=503)
+    return JSONResponse({"version": version, "routes": names})
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, bool]:
     return {"ok": True}

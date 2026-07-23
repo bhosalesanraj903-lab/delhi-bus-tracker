@@ -11,6 +11,7 @@ from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_elasticache as elasticache
 from aws_cdk import aws_kinesis as kinesis
 from aws_cdk import aws_rds as rds
+from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
@@ -42,6 +43,16 @@ class DataStack(Stack):
             "OtdApiKey",
             secret_name="bustracker/otd-api-key",
             description="Open Transit Data Delhi API key (set manually, never in code)",
+        )
+
+        self.gtfs_bucket = s3.Bucket(
+            self,
+            "GtfsStatic",
+            versioned=True,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
         )
 
         redis_subnets = elasticache.CfnSubnetGroup(
