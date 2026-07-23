@@ -1,0 +1,10 @@
+.git
+.venv
+infra/cdk.out
+infra
+tests
+docker
+.env
+*.md
+__pycache__
+.pytest_cache
