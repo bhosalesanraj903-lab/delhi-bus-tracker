@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from services.web.bunching import find_bunching
+
 FEED_DELAYED_AFTER_SEC = 60
 
 
@@ -34,4 +36,5 @@ def build_response(
         "delayed": feed_age_sec is None or feed_age_sec > FEED_DELAYED_AFTER_SEC,
         "count": len(vehicles),
         "vehicles": vehicles,
+        "bunching": find_bunching(vehicles),
     }
