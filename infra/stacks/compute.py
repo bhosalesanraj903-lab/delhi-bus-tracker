@@ -56,6 +56,8 @@ class ComputeStack(Stack):
             command: list[str],
             env: dict[str, str],
             secrets: dict[str, ecs.Secret] | None = None,
+            port: int | None = None,
+            extra_sgs: list | None = None,
         ) -> ecs.FargateService:
             task_def = ecs.FargateTaskDefinition(
                 self,
@@ -67,7 +69,7 @@ class ComputeStack(Stack):
                     operating_system_family=ecs.OperatingSystemFamily.LINUX,
                 ),
             )
-            task_def.add_container(
+            container = task_def.add_container(
                 name,
                 image=image,
                 command=command,
@@ -78,6 +80,8 @@ class ComputeStack(Stack):
                     log_retention=logs.RetentionDays.THREE_DAYS,
                 ),
             )
+            if port is not None:
+                container.add_port_mappings(ecs.PortMapping(container_port=port))
             service = ecs.FargateService(
                 self,
                 f"{name}Service",
@@ -85,7 +89,7 @@ class ComputeStack(Stack):
                 task_definition=task_def,
                 desired_count=1,
                 assign_public_ip=True,
-                security_groups=[network.sg_services],
+                security_groups=[network.sg_services, *(extra_sgs or [])],
                 capacity_provider_strategies=[
                     ecs.CapacityProviderStrategy(capacity_provider="FARGATE_SPOT", weight=1)
                 ],
@@ -133,6 +137,17 @@ class ComputeStack(Stack):
             },
         )
         data.stream.grant_read(history.task_definition.task_role)
+
+        make_service(
+            "web",
+            ["uvicorn", "services.web.main:app", "--host", "0.0.0.0", "--port", "8080"],
+            {
+                "REDIS_HOST": data.redis.attr_redis_endpoint_address,
+                "REDIS_PORT": data.redis.attr_redis_endpoint_port,
+            },
+            port=8080,
+            extra_sgs=[network.sg_web],
+        )
 
         # ECS Exec on the consumers for verification (redis-cli/psql checks).
         ssm_statement = iam.PolicyStatement(

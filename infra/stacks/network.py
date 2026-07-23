@@ -37,6 +37,13 @@ class NetworkStack(Stack):
             self, "PostgresSg", vpc=self.vpc, description="RDS Postgres",
             allow_all_outbound=False,
         )
+        self.sg_web = ec2.SecurityGroup(
+            self, "WebSg", vpc=self.vpc, description="Public web map",
+            allow_all_outbound=True,
+        )
+        self.sg_web.add_ingress_rule(
+            ec2.Peer.any_ipv4(), ec2.Port.tcp(8080), "Web map (read-only public data)"
+        )
         self.sg_redis.add_ingress_rule(
             self.sg_services, ec2.Port.tcp(6379), "Redis from pipeline services"
         )

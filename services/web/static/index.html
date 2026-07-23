@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delhi Live Buses</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; }
+  #banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 1000; padding: 8px 18px; border-radius: 20px;
+    font-size: 14px; font-weight: 600; color: #fff;
+    background: #16a34a; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    transition: background .3s;
+  }
+  #banner.delayed { background: #dc2626; }
+  #legend {
+    position: absolute; bottom: 20px; left: 12px; z-index: 1000;
+    background: rgba(255,255,255,.92); padding: 8px 12px; border-radius: 8px;
+    font-size: 12px; line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="banner">connecting…</div>
+<div id="legend">
+  <span class="dot" style="background:#16a34a"></span>fresh (&lt; 60s)<br>
+  <span class="dot" style="background:#f59e0b"></span>aging (1–2 min)<br>
+  <span class="dot" style="background:#9ca3af"></span>stale (&gt; 2 min)
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map', { preferCanvas: true }).setView([28.61, 77.21], 11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18, attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const banner = document.getElementById('banner');
+const layer = L.layerGroup().addTo(map);
+
+function color(age) {
+  if (age < 60) return '#16a34a';
+  if (age < 120) return '#f59e0b';
+  return '#9ca3af';
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/vehicles');
+    const d = await r.json();
+    layer.clearLayers();
+    for (const v of d.vehicles) {
+      L.circleMarker([v.lat, v.lon], {
+        radius: 4, weight: 1, color: '#fff',
+        fillColor: color(v.age_sec), fillOpacity: 0.85,
+      }).bindPopup(
+        `<b>${v.id}</b><br>route: ${v.route_id ?? '—'}<br>age: ${v.age_sec}s`
+      ).addTo(layer);
+    }
+    if (d.delayed) {
+      banner.className = 'delayed';
+      banner.textContent = d.count
+        ? `data delayed · ${d.count} buses · feed ${d.feed_age_sec ?? '?'}s old`
+        : 'no live data';
+    } else {
+      banner.className = '';
+      banner.textContent = `live · ${d.count} buses · feed ${d.feed_age_sec}s old`;
+    }
+  } catch {
+    banner.className = 'delayed';
+    banner.textContent = 'connection lost';
+  }
+}
+refresh();
+setInterval(refresh, 10_000);
+</script>
+</body>
+</html>
