@@ -60,6 +60,20 @@ def parse_gtfs(zip_bytes: bytes, fallback_version: str) -> GtfsData:
     return GtfsData(feed_version=feed_version, routes=routes, trips=trips, stops=stops)
 
 
+def apply_overrides(names: dict[str, str], csv_text: str) -> tuple[dict[str, str], int]:
+    """Merge manual route-name overrides (columns: route_id,name) over the
+    static-derived names. Blank names are ignored, so a worklist template
+    with unfilled rows is harmless. Returns (names, applied_count)."""
+    applied = 0
+    for row in csv.DictReader(io.StringIO(csv_text)):
+        rid = (row.get("route_id") or "").strip()
+        name = (row.get("name") or "").strip()
+        if rid and name:
+            names[rid] = name
+            applied += 1
+    return names, applied
+
+
 def route_display_names(data: GtfsData) -> dict[str, str]:
     """route_id → best human-readable name for the live map."""
     names: dict[str, str] = {}

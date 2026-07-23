@@ -17,7 +17,7 @@ import psycopg
 import redis as redis_lib
 
 from services.common.config import Config
-from services.gtfs_loader.parse import parse_gtfs, route_display_names
+from services.gtfs_loader.parse import apply_overrides, parse_gtfs, route_display_names
 
 log = logging.getLogger("gtfs_loader")
 
@@ -80,6 +80,15 @@ def run() -> int:
 
     r = redis_lib.Redis(host=cfg.redis_host, port=cfg.redis_port, decode_responses=True)
     names = route_display_names(data)
+
+    s3 = boto3.client("s3")
+    overrides_key = os.environ.get("GTFS_OVERRIDES_KEY", "gtfs/overrides.csv")
+    try:
+        csv_text = s3.get_object(Bucket=bucket, Key=overrides_key)["Body"].read().decode("utf-8-sig")
+        names, applied = apply_overrides(names, csv_text)
+        log.info("manual overrides applied: %d from s3://%s/%s", applied, bucket, overrides_key)
+    except s3.exceptions.NoSuchKey:
+        log.info("no overrides file at s3://%s/%s", bucket, overrides_key)
     if names:
         pipe = r.pipeline(transaction=False)
         pipe.delete("gtfs:route_names")
